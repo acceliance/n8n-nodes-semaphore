@@ -21,7 +21,7 @@ export class Semaphore implements INodeType {
 		icon: 'file:semaphore.svg',
 		group: ['transform'],
 		version: 1,
-		subtitle: '={{$parameter["operation"]}}',
+		subtitle: '={{$parameter["operation"]}} {{$json["currentCount"] !== undefined ? "🔢 Counter: " + $json["currentCount"] + " / " + $json["initialCount"] : ""}}',
 		description: 'Manage semaphore counters for workflow synchronization',
 		defaults: {
 			name: 'Semaphore',
@@ -91,7 +91,6 @@ export class Semaphore implements INodeType {
 				description: 'Initial counter value for the semaphore',
 				typeOptions: {
 					minValue: 0,
-					numberStepSize: 1,
 				},
 			},
 			{
@@ -107,7 +106,6 @@ export class Semaphore implements INodeType {
 				description: 'Maximum time to wait for semaphore to reach zero (0 = no timeout)',
 				typeOptions: {
 					minValue: 0,
-					numberStepSize: 1,
 				},
 			},
 			{
@@ -123,7 +121,6 @@ export class Semaphore implements INodeType {
 				description: 'Interval between checks in milliseconds',
 				typeOptions: {
 					minValue: 100,
-					numberStepSize: 100,
 				},
 			},
 		],
@@ -167,7 +164,7 @@ export class Semaphore implements INodeType {
 						semaphoreStore.set(semaphoreId, semaphoreData);
 
 						this.sendMessageToUI(
-							`Semaphore '${semaphoreId}' created with count: ${initialCount}`,
+							`🎯 Semaphore '${semaphoreId}' created | Counter: [${initialCount}]`,
 						);
 
 						result = {
@@ -177,6 +174,8 @@ export class Semaphore implements INodeType {
 							initialCount,
 							status: 'created',
 							message: `Semaphore created with initial count: ${initialCount}`,
+							counterDisplay: `[${initialCount}]`,
+							counterBar: '█'.repeat(Math.min(initialCount, 20)),
 						};
 						break;
 					}
@@ -207,15 +206,17 @@ export class Semaphore implements INodeType {
 								);
 							}
 
+							const counterBar = '█'.repeat(Math.min(semaphore.count, 20));
+							const emptyBar = '░'.repeat(Math.min(Math.max(0, semaphore.initialCount - semaphore.count), 20));
 							this.sendMessageToUI(
-								`Waiting for semaphore '${semaphoreId}' (current count: ${semaphore.count})`,
+								`⏳ Waiting for semaphore '${semaphoreId}' | Counter: [${semaphore.count}] ${counterBar}${emptyBar}`,
 							);
 
 							await new Promise((resolve) => setTimeout(resolve, waitInterval));
 						}
 
 						this.sendMessageToUI(
-							`Semaphore '${semaphoreId}' reached zero. Continuing execution.`,
+							`✅ Semaphore '${semaphoreId}' reached zero | Counter: [0] - Continuing execution`,
 						);
 
 						result = {
@@ -226,6 +227,9 @@ export class Semaphore implements INodeType {
 							status: 'completed',
 							message: 'Semaphore counter reached zero',
 							waitedTime: Date.now() - startTime,
+							counterDisplay: '✅ [0]',
+							counterBar: '░'.repeat(Math.min(semaphore.initialCount, 20)),
+							progress: `0/${semaphore.initialCount}`,
 						};
 						break;
 					}
@@ -241,24 +245,34 @@ export class Semaphore implements INodeType {
 							);
 						}
 
+						const previousCount = semaphore.count;
+
 						if (semaphore.count > 0) {
 							semaphore.count -= 1;
 							this.sendMessageToUI(
-								`Semaphore '${semaphoreId}' decremented. Current count: ${semaphore.count}`,
+								`⬇️  Semaphore '${semaphoreId}' decremented | Counter: [${previousCount}] → [${semaphore.count}]`,
 							);
 						} else {
 							this.sendMessageToUI(
-								`Semaphore '${semaphoreId}' already at zero. No decrement.`,
+								`⚠️  Semaphore '${semaphoreId}' already at zero | Counter: [0]`,
 							);
 						}
+
+						const countEmoji = semaphore.count === 0 ? '✅' : '🔵';
+						const counterBar = '█'.repeat(Math.min(semaphore.count, 20));
+						const emptyBar = '░'.repeat(Math.min(Math.max(0, semaphore.initialCount - semaphore.count), 20));
 
 						result = {
 							semaphoreId,
 							operation: 'decrement',
 							currentCount: semaphore.count,
 							initialCount: semaphore.initialCount,
+							previousCount,
 							status: semaphore.count === 0 ? 'zero' : 'active',
 							message: `Semaphore decremented to ${semaphore.count}`,
+							counterDisplay: `${countEmoji} [${semaphore.count}]`,
+							counterBar: counterBar + emptyBar,
+							progress: `${semaphore.count}/${semaphore.initialCount}`,
 						};
 						break;
 					}
@@ -274,6 +288,14 @@ export class Semaphore implements INodeType {
 							);
 						}
 
+						const countEmoji = semaphore.count === 0 ? '✅' : '🔵';
+						const counterBar = '█'.repeat(Math.min(semaphore.count, 20));
+						const emptyBar = '░'.repeat(Math.min(Math.max(0, semaphore.initialCount - semaphore.count), 20));
+
+						this.sendMessageToUI(
+							`📊 Status: '${semaphoreId}' | Counter: [${semaphore.count}] ${counterBar}${emptyBar}`,
+						);
+
 						result = {
 							semaphoreId,
 							operation: 'getStatus',
@@ -281,29 +303,36 @@ export class Semaphore implements INodeType {
 							initialCount: semaphore.initialCount,
 							status: semaphore.count === 0 ? 'zero' : 'active',
 							createdAt: new Date(semaphore.createdAt).toISOString(),
+							counterDisplay: `${countEmoji} [${semaphore.count}]`,
+							counterBar: counterBar + emptyBar,
+							progress: `${semaphore.count}/${semaphore.initialCount}`,
 						};
 						break;
 					}
 
 					case 'reset': {
-						const existed = semaphoreStore.has(semaphoreId);
+						const semaphore = semaphoreStore.get(semaphoreId);
 
-						if (!existed) {
+												if (!semaphore) {
 							throw new NodeOperationError(
 								this.getNode(),
-								`Semaphore '${semaphoreId}' does not exist.`,
+								`Semaphore '${semaphoreId}' does not exist. Create it first.`,
 								{ itemIndex: i },
 							);
 						}
 
-						semaphoreStore.delete(semaphoreId);
-						this.sendMessageToUI(`Semaphore '${semaphoreId}' has been reset/deleted.`);
+						semaphore.count = 0;
+
+						this.sendMessageToUI(`🗑️  Semaphore '${semaphoreId}' has been reset | Final Counter: [${semaphore.count}]`);
 
 						result = {
 							semaphoreId,
 							operation: 'reset',
-							status: 'deleted',
+							status: 'reset',
 							message: 'Semaphore has been reset/deleted',
+							currentCount: semaphore.count,
+							initialCount: semaphore.initialCount,
+							counterDisplay: '🗑️ [DELETED]',
 						};
 						break;
 					}
