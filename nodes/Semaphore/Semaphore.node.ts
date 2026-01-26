@@ -12,7 +12,43 @@ interface ISemaphoreData {
 	createdAt: number;
 }
 
-const semaphoreStore = new Map<string, ISemaphoreData>();
+// Global semaphore store shared across all workflow executions
+// Using a singleton pattern to ensure persistence
+class SemaphoreStore {
+	private static instance: SemaphoreStore;
+	private store: Map<string, ISemaphoreData>;
+
+	private constructor() {
+		this.store = new Map<string, ISemaphoreData>();
+	}
+
+	static getInstance(): SemaphoreStore {
+		if (!SemaphoreStore.instance) {
+			SemaphoreStore.instance = new SemaphoreStore();
+		}
+		return SemaphoreStore.instance;
+	}
+
+	get(id: string): ISemaphoreData | undefined {
+		return this.store.get(id);
+	}
+
+	set(id: string, data: ISemaphoreData): void {
+		this.store.set(id, data);
+	}
+
+	has(id: string): boolean {
+		return this.store.has(id);
+	}
+
+	delete(id: string): boolean {
+		return this.store.delete(id);
+	}
+
+	getAll(): Map<string, ISemaphoreData> {
+		return this.store;
+	}
+}
 
 export class Semaphore implements INodeType {
 	description: INodeTypeDescription = {
@@ -123,6 +159,18 @@ export class Semaphore implements INodeType {
 					minValue: 100,
 				},
 			},
+			{
+				displayName: 'Wait for Creation',
+				name: 'waitForCreation',
+				type: 'boolean',
+				displayOptions: {
+					show: {
+						operation: ['wait'],
+					},
+				},
+				default: true,
+				description: 'Whether to wait for the semaphore to be created if it does not exist yet. If false, will throw an error immediately if semaphore does not exist.',
+			},
 		],
 	};
 
@@ -161,7 +209,7 @@ export class Semaphore implements INodeType {
 							createdAt: Date.now(),
 						};
 
-						semaphoreStore.set(semaphoreId, semaphoreData);
+						SemaphoreStore.getInstance().set(semaphoreId, semaphoreData);
 
 						this.sendMessageToUI(
 							`🎯 Semaphore '${semaphoreId}' created | Counter: [${initialCount}]`,
@@ -183,33 +231,57 @@ export class Semaphore implements INodeType {
 					case 'wait': {
 						const waitTimeout = this.getNodeParameter('waitTimeout', i) as number;
 						const waitInterval = this.getNodeParameter('waitInterval', i) as number;
-
-						const semaphore = semaphoreStore.get(semaphoreId);
-
-						if (!semaphore) {
-							throw new NodeOperationError(
-								this.getNode(),
-								`Semaphore '${semaphoreId}' does not exist. Create it first.`,
-								{ itemIndex: i },
-							);
-						}
+						const waitForCreation = this.getNodeParameter('waitForCreation', i) as boolean;
 
 						const startTime = Date.now();
 						const timeoutMs = waitTimeout * 1000;
 
-						while (semaphore.count > 0) {
+						// Wait for semaphore to be created if it doesn't exist
+						let semaphore = SemaphoreStore.getInstance().get(semaphoreId);
+
+						if (!semaphore && waitForCreation) {
+							this.sendMessageToUI(
+								`⏳ Waiting for semaphore '${semaphoreId}' to be created...`,
+							);
+
+							while (!semaphore) {
+								if (waitTimeout > 0 && Date.now() - startTime > timeoutMs) {
+									throw new NodeOperationError(
+										this.getNode(),
+										`Wait timeout exceeded. Semaphore '${semaphoreId}' was never created.`,
+										{ itemIndex: i },
+									);
+								}
+
+								await new Promise((resolve) => setTimeout(resolve, waitInterval));
+								semaphore = SemaphoreStore.getInstance().get(semaphoreId);
+							}
+
+							this.sendMessageToUI(
+								`✅ Semaphore '${semaphoreId}' found! Starting to wait for zero...`,
+							);
+						} else if (!semaphore && !waitForCreation) {
+							throw new NodeOperationError(
+								this.getNode(),
+								`Semaphore '${semaphoreId}' does not exist. Create it first or enable 'Wait for Creation'.`,
+								{ itemIndex: i },
+							);
+						}
+
+						// Now wait for the counter to reach zero
+						while (semaphore!.count > 0) {
 							if (waitTimeout > 0 && Date.now() - startTime > timeoutMs) {
 								throw new NodeOperationError(
 									this.getNode(),
-									`Wait timeout exceeded for semaphore '${semaphoreId}'. Current count: ${semaphore.count}`,
+									`Wait timeout exceeded for semaphore '${semaphoreId}'. Current count: ${semaphore!.count}`,
 									{ itemIndex: i },
 								);
 							}
 
-							const counterBar = '█'.repeat(Math.min(semaphore.count, 20));
-							const emptyBar = '░'.repeat(Math.min(Math.max(0, semaphore.initialCount - semaphore.count), 20));
+							const counterBar = '█'.repeat(Math.min(semaphore!.count, 20));
+							const emptyBar = '░'.repeat(Math.min(Math.max(0, semaphore!.initialCount - semaphore!.count), 20));
 							this.sendMessageToUI(
-								`⏳ Waiting for semaphore '${semaphoreId}' | Counter: [${semaphore.count}] ${counterBar}${emptyBar}`,
+								`⏳ Waiting for semaphore '${semaphoreId}' | Counter: [${semaphore!.count}] ${counterBar}${emptyBar}`,
 							);
 
 							await new Promise((resolve) => setTimeout(resolve, waitInterval));
@@ -223,19 +295,19 @@ export class Semaphore implements INodeType {
 							semaphoreId,
 							operation: 'wait',
 							currentCount: 0,
-							initialCount: semaphore.initialCount,
+							initialCount: semaphore!.initialCount,
 							status: 'completed',
 							message: 'Semaphore counter reached zero',
 							waitedTime: Date.now() - startTime,
 							counterDisplay: '✅ [0]',
-							counterBar: '░'.repeat(Math.min(semaphore.initialCount, 20)),
-							progress: `0/${semaphore.initialCount}`,
+							counterBar: '░'.repeat(Math.min(semaphore!.initialCount, 20)),
+							progress: `0/${semaphore!.initialCount}`,
 						};
 						break;
 					}
 
 					case 'decrement': {
-						const semaphore = semaphoreStore.get(semaphoreId);
+						const semaphore = SemaphoreStore.getInstance().get(semaphoreId);
 
 						if (!semaphore) {
 							throw new NodeOperationError(
@@ -278,7 +350,7 @@ export class Semaphore implements INodeType {
 					}
 
 					case 'getStatus': {
-						const semaphore = semaphoreStore.get(semaphoreId);
+						const semaphore = SemaphoreStore.getInstance().get(semaphoreId);
 
 						if (!semaphore) {
 							throw new NodeOperationError(
@@ -311,7 +383,7 @@ export class Semaphore implements INodeType {
 					}
 
 					case 'reset': {
-						const semaphore = semaphoreStore.get(semaphoreId);
+						const semaphore = SemaphoreStore.getInstance().get(semaphoreId);
 
 												if (!semaphore) {
 							throw new NodeOperationError(

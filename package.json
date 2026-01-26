@@ -1,6 +1,6 @@
 {
   "name": "@acceliance/n8n-nodes-semaphore",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "n8n node for semaphore synchronization with counter management, brought to you by Acceliance",
   "main": "index.js",
   "scripts": {
@@ -20,7 +20,7 @@
     "synchronization",
     "counter"
   ],
-  "author": "Acceliance",
+  "author": { "name": "José Torres", "email": "josetorres@acceliance.com", "url": "https://www.acceliance.fr" },
   "license": "MIT",
   "n8n": {
     "n8nNodesApiVersion": 1,
