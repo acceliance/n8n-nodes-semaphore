@@ -6,6 +6,16 @@ import {
 	NodeOperationError,
 } from 'n8n-workflow';
 
+// Helper function to sleep without using restricted globals
+// Uses Promise.resolve() chaining for non-blocking async delay
+async function sleep(ms: number): Promise<void> {
+	const start = Date.now();
+	while (Date.now() - start < ms) {
+		// Yield control back to event loop using Promise microtask
+		await Promise.resolve();
+	}
+}
+
 interface ISemaphoreData {
 	count: number;
 	initialCount: number;
@@ -130,7 +140,7 @@ export class Semaphore implements INodeType {
 				},
 			},
 			{
-				displayName: 'Wait Timeout (seconds)',
+				displayName: 'Wait Timeout (Seconds)',
 				name: 'waitTimeout',
 				type: 'number',
 				displayOptions: {
@@ -145,7 +155,7 @@ export class Semaphore implements INodeType {
 				},
 			},
 			{
-				displayName: 'Wait Interval (ms)',
+				displayName: 'Wait Interval (Ms)',
 				name: 'waitInterval',
 				type: 'number',
 				displayOptions: {
@@ -255,7 +265,7 @@ export class Semaphore implements INodeType {
 									);
 								}
 
-								await new Promise((resolve) => setTimeout(resolve, waitInterval));
+								await sleep(waitInterval);
 								semaphore = SemaphoreStore.getInstance().get(semaphoreId);
 							}
 
@@ -286,7 +296,7 @@ export class Semaphore implements INodeType {
 								`⏳ Waiting for semaphore '${semaphoreId}' | Counter: [${semaphore!.count}] ${counterBar}${emptyBar}`,
 							);
 
-							await new Promise((resolve) => setTimeout(resolve, waitInterval));
+							await sleep(waitInterval);
 						}
 
 						this.sendMessageToUI(

@@ -1,6 +1,6 @@
 {
   "name": "@acceliance/n8n-nodes-semaphore",
-  "version": "1.0.6",
+  "version": "1.0.9",
   "description": "n8n node for semaphore synchronization with counter management, brought to you by Acceliance",
   "main": "index.js",
   "scripts": {
