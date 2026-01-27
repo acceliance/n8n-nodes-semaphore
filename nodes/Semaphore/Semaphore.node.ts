@@ -211,8 +211,9 @@ export class Semaphore implements INodeType {
 
 						SemaphoreStore.getInstance().set(semaphoreId, semaphoreData);
 
+						const counterBar = '█'.repeat(Math.min(initialCount, 20));
 						this.sendMessageToUI(
-							`🎯 Semaphore '${semaphoreId}' created | Counter: [${initialCount}]`,
+							`🎯 Semaphore '${semaphoreId}' created | Counter: [${initialCount}] ${counterBar}`,
 						);
 
 						result = {
@@ -223,7 +224,8 @@ export class Semaphore implements INodeType {
 							status: 'created',
 							message: `Semaphore created with initial count: ${initialCount}`,
 							counterDisplay: `[${initialCount}]`,
-							counterBar: '█'.repeat(Math.min(initialCount, 20)),
+							counterBar: counterBar,
+							progress: `${initialCount}/${initialCount}`,
 						};
 						break;
 					}
@@ -321,18 +323,21 @@ export class Semaphore implements INodeType {
 
 						if (semaphore.count > 0) {
 							semaphore.count -= 1;
-							this.sendMessageToUI(
-								`⬇️  Semaphore '${semaphoreId}' decremented | Counter: [${previousCount}] → [${semaphore.count}]`,
-							);
-						} else {
-							this.sendMessageToUI(
-								`⚠️  Semaphore '${semaphoreId}' already at zero | Counter: [0]`,
-							);
 						}
 
 						const countEmoji = semaphore.count === 0 ? '✅' : '🔵';
 						const counterBar = '█'.repeat(Math.min(semaphore.count, 20));
 						const emptyBar = '░'.repeat(Math.min(Math.max(0, semaphore.initialCount - semaphore.count), 20));
+
+						if (previousCount > 0 && semaphore.count < previousCount) {
+							this.sendMessageToUI(
+								`⬇️  Semaphore '${semaphoreId}' decremented | Counter: [${previousCount}] → [${semaphore.count}] ${counterBar}${emptyBar}`,
+							);
+						} else {
+							this.sendMessageToUI(
+								`⚠️  Semaphore '${semaphoreId}' already at zero | Counter: [0] ${emptyBar}`,
+							);
+						}
 
 						result = {
 							semaphoreId,
