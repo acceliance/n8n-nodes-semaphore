@@ -1,5 +1,12 @@
 # @acceliance/n8n-nodes-semaphore
 
+[![npm version](https://img.shields.io/npm/v/@acceliance/n8n-nodes-semaphore.svg)](https://www.npmjs.com/package/@acceliance/n8n-nodes-semaphore)
+[![npm downloads](https://img.shields.io/npm/dm/@acceliance/n8n-nodes-semaphore.svg)](https://www.npmjs.com/package/@acceliance/n8n-nodes-semaphore)
+[![n8n community node](https://img.shields.io/badge/n8n-community%20node-FF6D5A.svg)](https://docs.n8n.io/integrations/community-nodes/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6.svg?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Contributor: Acceliance](https://img.shields.io/badge/Contributor-Acceliance-2C5F8D.svg)](https://www.acceliance.fr)
+
 This is an n8n community node that provides semaphore functionality for workflow synchronization. Brought to you by Acceliance.
 
 ## Features

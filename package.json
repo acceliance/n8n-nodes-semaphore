@@ -1,12 +1,11 @@
 {
   "name": "@acceliance/n8n-nodes-semaphore",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "n8n node for semaphore synchronization with counter management, brought to you by Acceliance",
-  "main": "index.js",
   "scripts": {
     "build": "n8n-node build",
     "build:tsc": "tsc && npm run copy-icons",
-    "copy-icons": "copyfiles -u 1 nodes/**/*.svg dist/",
+    "copy-icons": "copyfiles \"nodes/**/*.svg\" dist/",
     "dev": "n8n-node dev",
     "dev:tsc": "tsc --watch",
     "lint": "n8n-node lint",
