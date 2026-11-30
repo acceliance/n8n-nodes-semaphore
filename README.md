@@ -43,18 +43,20 @@ The Semaphore node allows you to synchronize parallel workflow executions by usi
 
 ### Example Workflow
 
-```
-[Trigger] -> [Semaphore: Create (count=3)] -> [Split in Batches]
-                                                    |
-                                  +----------------+----------------+
-                                  |                |                |
-                            [Process 1]      [Process 2]      [Process 3]
-                                  |                |                |
-                            [Decrement]      [Decrement]      [Decrement]
-                                  |                |                |
-                                  +--------> [Wait] <---------+
-                                                |
-                                           [Continue...]
+```mermaid
+flowchart TD
+    Trigger[Trigger] --> Create["Semaphore: Create (count=3)"]
+    Create --> Split[Split in Batches]
+    Split --> Process1[Process 1]
+    Split --> Process2[Process 2]
+    Split --> Process3[Process 3]
+    Process1 --> Decrement1[Decrement]
+    Process2 --> Decrement2[Decrement]
+    Process3 --> Decrement3[Decrement]
+    Decrement1 --> Wait[Wait]
+    Decrement2 --> Wait
+    Decrement3 --> Wait
+    Wait --> Continue[Continue...]
 ```
 
 ## License
