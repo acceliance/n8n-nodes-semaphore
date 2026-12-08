@@ -9,6 +9,8 @@
 
 This is an n8n community node that provides semaphore functionality for workflow synchronization. Brought to you by Acceliance.
 
+📦 [View on npm](https://www.npmjs.com/package/@acceliance/n8n-nodes-semaphore)
+
 ## Features
 
 - **Create Semaphore**: Initialize a semaphore with a specific counter value
